@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+from flask import Blueprint, current_app, jsonify
+
+from models import db
+from utils.timeutil import now
+
+bp = Blueprint("health", __name__)
+
+
+@bp.get("/health")
+def health():
+    database_ok = False
+    try:
+        db.scalar("SELECT 1")
+        database_ok = True
+    except Exception:  # pragma: no cover
+        current_app.logger.exception("health db check failed")
+    return jsonify(
+        {
+            "ok": database_ok,
+            "env": current_app.config.get("ENV"),
+            "db": database_ok,
+            "server_time": now(),
+            "version": "1.0.0",
+        }
+    ), (200 if database_ok else 503)
