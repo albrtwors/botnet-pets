@@ -29,6 +29,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           src="https://telegram.org/js/telegram-web-app.js"
           strategy="beforeInteractive"
         />
+        {process.env.NEXT_PUBLIC_ADSGRAM_BLOCK_ID ? (
+          <Script src="https://sad.adsgram.ai/js/sad.min.js" strategy="afterInteractive" />
+        ) : null}
       </head>
       <body>{children}</body>
     </html>

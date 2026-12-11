@@ -13,6 +13,7 @@ postback (Adsgram, Monetag, Telegram Ads, etc.) and keep the same session API.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import secrets
 
@@ -31,9 +32,13 @@ def _cfg() -> dict:
     cfg = current_app.config
     return {
         "enabled": bool(cfg.get("ADS_ENABLED")),
-        "min_seconds": int(cfg.get("ADS_MIN_WATCH_SECONDS", 6)),
+        "min_seconds": int(cfg.get("ADS_MIN_WATCH_SECONDS", 15)),
         "daily_limit": int(cfg.get("ADS_DAILY_LIMIT", 40)),
         "cooldown": int(cfg.get("ADS_COOLDOWN_SECONDS", 3)),
+        "provider": str(cfg.get("ADS_PROVIDER") or "adsgram"),
+        "postback_secret": str(cfg.get("ADS_POSTBACK_SECRET") or ""),
+        "postback_max_age": int(cfg.get("ADS_POSTBACK_MAX_AGE", 1800)),
+        "require_postback": bool(cfg.get("ADS_REQUIRE_POSTBACK")),
     }
 
 
@@ -224,8 +229,19 @@ def _apply_effect(
 
 
 def complete_session(
-    user_id: int, token: str, timestamp: int | None = None
+    user_id: int,
+    token: str,
+    timestamp: int | None = None,
+    *,
+    verified_by_network: bool = False,
+    provider_ref: str | None = None,
 ) -> dict:
+    """Apply the reward for a watched ad exactly once.
+
+    ``verified_by_network`` is only true when the call comes from a signed ad
+    network postback. In that case the network already enforced the watch
+    duration, so the local timer is not required.
+    """
     ts = int(timestamp or now_ts())
     cfg = _cfg()
     if not cfg["enabled"]:
@@ -246,16 +262,26 @@ def complete_session(
         if session["status"] != "pending":
             raise ApiError("La sesión de anuncio expiró.", 409, "ad_session_expired")
 
-        elapsed = ts - int(session["started_at"])
-        if elapsed < int(session["min_seconds"]):
-            raise ApiError(
-                f"El anuncio aún no termina ({int(session['min_seconds']) - elapsed}s).",
-                409,
-                "ad_too_early",
-            )
-        if elapsed > 900:
-            db.execute("UPDATE ad_sessions SET status='expired' WHERE id=?", (token,))
-            raise ApiError("La sesión de anuncio expiró.", 409, "ad_session_expired")
+        if not verified_by_network:
+            if cfg["require_postback"]:
+                # The network will confirm this view with its postback. Do not
+                # apply the reward from the client callback.
+                return {
+                    "replayed": False,
+                    "session_token": token,
+                    "pending_verification": True,
+                    "result": {"kind": session["purpose"]},
+                }
+            elapsed = ts - int(session["started_at"])
+            if elapsed < int(session["min_seconds"]):
+                raise ApiError(
+                    f"El anuncio aún no termina ({int(session['min_seconds']) - elapsed}s).",
+                    409,
+                    "ad_too_early",
+                )
+            if elapsed > 900:
+                db.execute("UPDATE ad_sessions SET status='expired' WHERE id=?", (token,))
+                raise ApiError("La sesión de anuncio expiró.", 409, "ad_session_expired")
 
         user = db.query_one("SELECT * FROM users WHERE id=?", (user_id,))
         today = utc_date(ts)
@@ -267,10 +293,25 @@ def complete_session(
             )
 
         # Mark first so a replay can never duplicate the reward.
-        db.execute(
-            "UPDATE ad_sessions SET status='completed', completed_at=? WHERE id=? AND status='pending'",
+        cursor = db.execute(
+            "UPDATE ad_sessions SET status='completed', completed_at=? "
+            "WHERE id=? AND status='pending'",
             (ts, token),
         )
+        if getattr(cursor, "rowcount", 1) == 0:
+            fresh = db.query_one("SELECT * FROM ad_sessions WHERE id=?", (token,))
+            if fresh and fresh["status"] == "completed":
+                return {
+                    "replayed": True,
+                    "session_token": token,
+                    "result": json.loads(fresh["result_json"] or "{}"),
+                }
+        if verified_by_network and provider_ref:
+            db.execute(
+                "INSERT OR IGNORE INTO ad_verifications"
+                "(session_id, provider, provider_ref, created_at) VALUES (?, ?, ?, ?)",
+                (token, cfg["provider"], provider_ref, ts),
+            )
         db.execute(
             "UPDATE users SET ad_day=?, ad_count=?, last_ad_at=? WHERE id=?",
             (today, ad_count + 1, ts, user_id),
@@ -293,7 +334,15 @@ def complete_session(
                 today,
                 session["purpose"],
                 ts,
-                json.dumps({"target": session["target_key"], "result": result}, ensure_ascii=False),
+                json.dumps(
+                    {
+                        "target": session["target_key"],
+                        "result": result,
+                        "provider": cfg["provider"] if verified_by_network else "client",
+                        "provider_ref": provider_ref,
+                    },
+                    ensure_ascii=False,
+                ),
             ),
         )
         return {
@@ -303,6 +352,92 @@ def complete_session(
             "daily_ads_used": ad_count + 1,
             "daily_ads_limit": cfg["daily_limit"],
         }
+
+
+def complete_from_postback(
+    telegram_id: str,
+    secret: str,
+    reward_id: str = "",
+    timestamp: int | None = None,
+) -> dict:
+    """Complete the user's latest pending ad from a network postback.
+
+    Adsgram/Monetag call a GET URL after the ad is watched. The URL carries a
+    shared secret and the Telegram user id, never a session token. We match the
+    most recent pending session inside a short window; the network call is
+    authoritative for the watch duration.
+    """
+    ts = int(timestamp or now_ts())
+    cfg = _cfg()
+    if not cfg["enabled"]:
+        raise ApiError("El sistema de anuncios está deshabilitado.", 503, "ads_disabled")
+    expected = cfg["postback_secret"]
+    if not expected:
+        raise ApiError(
+            "La verificación de anuncios no está configurada.", 503, "postback_disabled"
+        )
+    supplied = secret or ""
+    if not hmac.compare_digest(expected, supplied):
+        raise ApiError("Firma de postback inválida.", 403, "invalid_postback_secret")
+    if not telegram_id:
+        raise ApiError("Falta el id de Telegram.", 400, "missing_telegram_id")
+
+    user = db.query_one(
+        "SELECT * FROM users WHERE telegram_id=?", (str(telegram_id),)
+    )
+    if not user:
+        return {"matched": False, "reason": "user_not_found"}
+
+    if reward_id:
+        provider_ref = f"{user['id']}:{reward_id}"
+        existing = db.query_one(
+            "SELECT s.* FROM ad_verifications v "
+            "JOIN ad_sessions s ON s.id=v.session_id "
+            "WHERE v.provider_ref=? AND s.user_id=? AND s.status='completed'",
+            (provider_ref, user["id"]),
+        )
+        if existing:
+            return {
+                "matched": True,
+                "replayed": True,
+                "session_token": existing["id"],
+                "result": json.loads(existing["result_json"] or "{}"),
+            }
+    else:
+        provider_ref = None
+
+    session = db.query_one(
+        "SELECT * FROM ad_sessions WHERE user_id=? AND status='pending' "
+        "AND started_at>=? ORDER BY started_at DESC LIMIT 1",
+        (user["id"], ts - cfg["postback_max_age"]),
+    )
+    if not session:
+        return {"matched": False, "reason": "no_pending_session"}
+
+    result = complete_session(
+        int(user["id"]),
+        session["id"],
+        ts,
+        verified_by_network=True,
+        provider_ref=provider_ref,
+    )
+    return {"matched": True, **result}
+
+
+def session_status(user_id: int, token: str) -> dict:
+    session = db.query_one(
+        "SELECT * FROM ad_sessions WHERE id=? AND user_id=?", (token, user_id)
+    )
+    if not session:
+        raise ApiError("Sesión de anuncio inválida.", 404, "ad_session_not_found")
+    return {
+        "session_token": token,
+        "status": session["status"],
+        "purpose": session["purpose"],
+        "result": json.loads(session["result_json"] or "{}")
+        if session["status"] == "completed"
+        else None,
+    }
 
 
 def progress_for_user(user_id: int) -> dict[str, dict]:

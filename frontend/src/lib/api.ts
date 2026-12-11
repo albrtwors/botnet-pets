@@ -2,6 +2,7 @@ import { getInitData, getStartParam } from "./telegram";
 import type {
   AdCompletion,
   AdSession,
+  AdSessionStatus,
   DailyState,
   Me,
   SocialResponse,
@@ -174,6 +175,10 @@ export const api = {
       idempotent: false,
       body: { session_token: sessionToken },
     });
+  },
+
+  adSession(sessionToken: string): Promise<{ session: AdSessionStatus }> {
+    return request(`/api/ads/sessions/${encodeURIComponent(sessionToken)}`);
   },
 
   social(): Promise<SocialResponse> {

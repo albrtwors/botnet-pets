@@ -238,6 +238,9 @@ export interface AppConfig {
     min_watch_seconds: number;
     daily_limit: number;
     simulated: boolean;
+    provider?: string;
+    server_verification?: boolean;
+    require_postback?: boolean;
   };
   stars: {
     golden_price: number;
@@ -370,6 +373,7 @@ export interface AdSession {
 export interface AdCompletion {
   replayed: boolean;
   session_token: string;
+  pending_verification?: boolean;
   result: {
     kind: string;
     granted?: boolean;
@@ -385,6 +389,13 @@ export interface AdCompletion {
   };
   daily_ads_used: number;
   daily_ads_limit: number;
+}
+
+export interface AdSessionStatus {
+  session_token: string;
+  status: "pending" | "completed" | "expired";
+  purpose: string;
+  result: AdCompletion["result"] | null;
 }
 
 export interface StarInvoice {

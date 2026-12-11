@@ -81,10 +81,16 @@ class Config:
     REFERRAL_PRODUCTION_CAP_PERCENT = _float("REFERRAL_PRODUCTION_CAP_PERCENT", 20.0)
 
     ADS_ENABLED = _bool("ADS_ENABLED", True)
-    ADS_MIN_WATCH_SECONDS = _int("ADS_MIN_WATCH_SECONDS", 6)
+    ADS_MIN_WATCH_SECONDS = _int("ADS_MIN_WATCH_SECONDS", 15)
     ADS_DAILY_LIMIT = _int("ADS_DAILY_LIMIT", 40)
     ADS_COOLDOWN_SECONDS = _int("ADS_COOLDOWN_SECONDS", 3)
-    ADS_SIMULATED = _bool("ADS_SIMULATED", True)
+    ADS_SIMULATED = _bool("ADS_SIMULATED", not IS_PRODUCTION)
+    # Real network configuration. `ADS_PROVIDER` is informational; the
+    # postback secret is what allows server-side reward verification.
+    ADS_PROVIDER = _str("ADS_PROVIDER", "adsgram").lower()
+    ADS_POSTBACK_SECRET = _str("ADS_POSTBACK_SECRET")
+    ADS_POSTBACK_MAX_AGE = _int("ADS_POSTBACK_MAX_AGE", 1800)
+    ADS_REQUIRE_POSTBACK = _bool("ADS_REQUIRE_POSTBACK", False)
 
     STARS_GOLDEN_PRICE = _int("STARS_GOLDEN_PRICE", 1000)
     STARS_CELESTIAL_PRICE = _int("STARS_CELESTIAL_PRICE", 3000)
@@ -115,6 +121,9 @@ class Config:
                 "min_watch_seconds": cls.ADS_MIN_WATCH_SECONDS,
                 "daily_limit": cls.ADS_DAILY_LIMIT,
                 "simulated": cls.ADS_SIMULATED,
+                "provider": cls.ADS_PROVIDER,
+                "server_verification": bool(cls.ADS_POSTBACK_SECRET),
+                "require_postback": cls.ADS_REQUIRE_POSTBACK,
             },
             "stars": {
                 "golden_price": cls.STARS_GOLDEN_PRICE,

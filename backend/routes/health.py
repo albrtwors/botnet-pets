@@ -35,7 +35,18 @@ def health():
             "env": current_app.config.get("ENV"),
             "db": database_ok,
             "server_time": now(),
-            "version": "1.0.1",
+            "version": "1.0.2",
             "telegram": telegram,
+            "ads": {
+                "enabled": bool(current_app.config.get("ADS_ENABLED")),
+                "provider": current_app.config.get("ADS_PROVIDER"),
+                "simulated": bool(current_app.config.get("ADS_SIMULATED")),
+                "postback_configured": bool(
+                    current_app.config.get("ADS_POSTBACK_SECRET")
+                ),
+                "require_postback": bool(
+                    current_app.config.get("ADS_REQUIRE_POSTBACK")
+                ),
+            },
         }
     ), (200 if database_ok else 503)

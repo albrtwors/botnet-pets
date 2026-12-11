@@ -92,6 +92,19 @@ def check_backend() -> None:
     else:
         ok("ADS_SIMULATED is disabled.")
 
+    if Config.ADS_POSTBACK_SECRET:
+        if Config.ADS_POSTBACK_SECRET.startswith("change-me") or len(Config.ADS_POSTBACK_SECRET) < 16:
+            fail("ADS_POSTBACK_SECRET uses a weak value; use a long random string.")
+        elif Config.ADS_REQUIRE_POSTBACK:
+            ok("Ad rewards require a signed network postback.")
+        else:
+            warn(
+                "ADS_POSTBACK_SECRET is set but ADS_REQUIRE_POSTBACK=0: client "
+                "callbacks can still claim rewards without the network."
+            )
+    else:
+        warn("ADS_POSTBACK_SECRET is empty; ads cannot be verified server-side.")
+
     db_url = Config.TURSO_DATABASE_URL
     if db_url.startswith("libsql://"):
         ok("TURSO_DATABASE_URL points to a remote Turso database.")
@@ -162,6 +175,19 @@ def check_frontend() -> None:
         ok(f"NEXT_PUBLIC_APP_URL={app_url.rstrip('/')}")
     else:
         warn("NEXT_PUBLIC_APP_URL is empty (only used for metadata).")
+
+    block_id = env("NEXT_PUBLIC_ADSGRAM_BLOCK_ID")
+    simulated = env("NEXT_PUBLIC_ADS_SIMULATED") in {"1", "true", "yes", "on"}
+    if block_id:
+        ok("NEXT_PUBLIC_ADSGRAM_BLOCK_ID is set (real rewarded ads).")
+    elif simulated:
+        warn("Real ads are not configured; the Mini App uses the dev simulation.")
+    else:
+        fail("NEXT_PUBLIC_ADSGRAM_BLOCK_ID is empty and simulation is off: ads are disabled.")
+    if simulated and block_id:
+        warn("NEXT_PUBLIC_ADS_SIMULATED=1 is ignored when a block id exists, but set it to 0.")
+    if env("NEXT_PUBLIC_ADS_DEBUG") in {"1", "true", "yes", "on"}:
+        fail("NEXT_PUBLIC_ADS_DEBUG is enabled; Adsgram would serve test ads in production.")
 
 
 def main() -> int:

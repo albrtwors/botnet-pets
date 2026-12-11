@@ -35,7 +35,20 @@ def _deployment_warnings(app: Flask) -> None:
     if cfg.get("STARS_SIMULATION_MODE"):
         log.error("STARS_SIMULATION_MODE is enabled in production. Set it to 0.")
     if cfg.get("ADS_SIMULATED"):
-        log.warning("ADS_SIMULATED is enabled: ad rewards are not verified by a real network.")
+        log.warning(
+            "ADS_SIMULATED is enabled: ad rewards are applied after a client-side "
+            "timer instead of a real ad network callback."
+        )
+    if cfg.get("ADS_REQUIRE_POSTBACK") and not cfg.get("ADS_POSTBACK_SECRET"):
+        log.error(
+            "ADS_REQUIRE_POSTBACK is enabled but ADS_POSTBACK_SECRET is empty: "
+            "ad rewards can never be confirmed."
+        )
+    if not cfg.get("ADS_POSTBACK_SECRET"):
+        log.warning(
+            "ADS_POSTBACK_SECRET is empty: ad views cannot be verified server-side "
+            "by the ad network (client callback only)."
+        )
     if not cfg.get("TELEGRAM_WEBHOOK_SECRET"):
         log.warning("TELEGRAM_WEBHOOK_SECRET is empty: Stars webhooks are only accepted on non-production.")
     if str(cfg.get("TURSO_DATABASE_URL", "")).startswith("file:"):
@@ -104,10 +117,17 @@ def create_app(config_object=Config) -> Flask:
     app.teardown_appcontext(db.close_db)
 
     guard = ip_guard()
+    # Server-to-server callbacks come from a single provider IP and carry their
+    # own secret; the coarse per-IP guard would throttle them in production.
+    callback_paths = {"/api/ads/postback", "/api/telegram/webhook"}
 
     @app.before_request
     def _guard():
-        if request.path.startswith("/api/") and request.method != "OPTIONS":
+        if (
+            request.path.startswith("/api/")
+            and request.method != "OPTIONS"
+            and request.path not in callback_paths
+        ):
             guard()
 
     @app.after_request

@@ -90,6 +90,10 @@ Backend (Vercel project `botnetpets-back`):
 
 - `FLASK_ENV=production`, `DEBUG=0`.
 - `ALLOW_DEV_AUTH=0`, `ADS_SIMULATED=0`, `STARS_SIMULATION_MODE=0`.
+- Real ads: `ADS_PROVIDER=adsgram`, `ADS_POSTBACK_SECRET=<long random>`,
+  `ADS_REQUIRE_POSTBACK=0` (set `1` once the network's Reward URL is live, so
+  only signed postbacks can grant rewards). Keep `ADS_MIN_WATCH_SECONDS`
+  between 15 and 30 as a fallback for the client callback.
 - Put the exact BotFather token of the bot that opens the Mini App in
   `TELEGRAM_BOT_TOKEN` (no quotes, spaces or trailing newline) and set the
   matching `TELEGRAM_BOT_USERNAME`. A token from a different bot produces
@@ -110,6 +114,8 @@ Frontend (Vercel project `botnet-pets`):
 
 - `NEXT_PUBLIC_API_URL=https://<api-domain>` (origin only, no `/api`).
 - `NEXT_PUBLIC_DEV_AUTH=0`, `NEXT_PUBLIC_APP_URL=https://<frontend-domain>`.
+- `NEXT_PUBLIC_ADSGRAM_BLOCK_ID=<block id>` from the Adsgram publisher panel,
+  `NEXT_PUBLIC_ADS_SIMULATED=0`, `NEXT_PUBLIC_ADS_DEBUG=0`.
 - `NEXT_PUBLIC_*` values are inlined at build time: change them in Vercel and
   redeploy. Restarting the deployment does not pick them up.
 
@@ -133,7 +139,7 @@ If the error persists after redeploying, the deployed `TELEGRAM_BOT_TOKEN`
 belongs to another bot or contains quotes/whitespace. `GET /api/health` now
 reports the safe diagnostics `telegram.bot_id`, `telegram.bot_username` and
 `telegram.token_format_ok` (never the token). Compare `bot_id` with
-`https://api.telegram.org/bot<token>/getMe`. The health `version` is `1.0.1`
+`https://api.telegram.org/bot<token>/getMe`. The health `version` is `1.0.2`
 when the signature fix is live.
 
 A quick non-destructive production check: mint an **expired** initData with the
@@ -240,6 +246,8 @@ response. Timestamps are Unix epoch seconds (UTC).
 | `POST` | `/api/rewards/daily/claim` | Claim today's reward |
 | `POST` | `/api/ads/start` | Issue one-time ad session |
 | `POST` | `/api/ads/complete` | Verify watch time and grant effect |
+| `GET` | `/api/ads/sessions/<token>` | Poll a session while a postback confirms it |
+| `GET` | `/api/ads/postback` | Ad network reward URL (`secret` + `userid`) |
 | `GET` | `/api/social` | Referral summary + weekly/global boards |
 | `GET` | `/api/leaderboards` | Boards only |
 | `POST` | `/api/stars/invoice` | Create Stars invoice (`golden_machine` / `celestial_machine`) |
@@ -252,18 +260,50 @@ response. Timestamps are Unix epoch seconds (UTC).
 | `POST` | `/api/admin/withdrawals/<id>/review` | Approve/reject (`X-Admin-Key`) |
 | `POST` | `/api/telegram/webhook` | Stars webhook (`X-Telegram-Bot-Api-Secret-Token`) |
 
-### Ad flow
+### Ad flow (real network)
 
 1. Client calls `/api/ads/start` with `purpose` (`awaken`, `care_unlock`,
    `double_daily`) and `target`.
 2. Server returns a one-time `session_token`, minimum watch time and expiry.
-3. Client shows the ad/timer, then calls `/api/ads/complete`.
+3. Client plays the rewarded video with the Adsgram SDK
+   (`NEXT_PUBLIC_ADSGRAM_BLOCK_ID`) and calls `/api/ads/complete` only when the
+   SDK resolves. Skipped/failed ads never call `complete`.
 4. Server enforces minimum time, 900 s expiry, daily cap and cooldown, marks
    the session complete **before** applying the reward, and returns the new
    `me` snapshot.
 
-`ADS_SIMULATED=1` uses the client timer as proof of watch. Replace this with a
-real ad-network postback before production.
+With `ADS_POSTBACK_SECRET` set, configure the network's **Reward URL** as:
+
+```
+https://<api>/api/ads/postback?secret=<ADS_POSTBACK_SECRET>&userid=[userId]
+```
+
+Adsgram replaces `[userId]` with the Telegram id and also sends a reward id.
+The endpoint is idempotent (`ad_sessions.provider_ref`), matches the latest
+pending session inside `ADS_POSTBACK_MAX_AGE`, and is authoritative for the
+watch duration. Set `ADS_REQUIRE_POSTBACK=1` to ignore client callbacks and
+grant only after a signed postback; the Mini App then polls
+`/api/ads/sessions/<token>` while it waits.
+
+`ADS_SIMULATED=1` and `NEXT_PUBLIC_ADS_SIMULATED=1` are development-only: they
+grant after a client timer and must never be enabled in production.
+
+### Monetization readiness
+
+- **Ads** — real rewarded video + server-issued sessions + optional signed
+  postback. Still required: create the Adsgram platform/block, pass moderation,
+  and set the Reward URL/secret. Payouts depend on Adsgram's minimum traffic.
+- **Stars** — the code is complete (`createInvoiceLink` → `pre_checkout_query` →
+  `successful_payment` webhook → stasis robot). Required: enable payments in
+  BotFather, register the webhook with `TELEGRAM_WEBHOOK_SECRET`, keep
+  `STARS_SIMULATION_MODE=0`, and test with a real Telegram account. Stars are
+  Telegram's in-app currency; there is no external payment provider to connect.
+- **TON withdrawals** — currently address capture + manual admin review, not an
+  automated on-chain payout. To "connect a wallet" you need TonConnect
+  (`@tonconnect/ui-react` + a manifest), wallet ownership proof (sign a
+  message), and a treasury hot wallet with a payout worker/API key plus
+  compliance and limits. Until then, approval only records a `tx_hash` that an
+  operator creates manually.
 
 ### Stars flow
 
