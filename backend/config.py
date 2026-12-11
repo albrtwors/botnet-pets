@@ -11,6 +11,18 @@ load_dotenv(BASE_DIR / ".env")
 load_dotenv(BASE_DIR.parent / ".env")
 
 
+def _str(name: str, default: str = "") -> str:
+    """Read a string env var, trimming whitespace and accidental quotes.
+
+    Vercel dashboards often keep a trailing newline or quotes when a value is
+    pasted. Those break HMAC validation without being visible in the UI.
+    """
+    value = os.getenv(name, default).strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+        value = value[1:-1].strip()
+    return value
+
+
 def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, "1" if default else "0").strip().lower() in {
         "1",
@@ -35,33 +47,33 @@ def _float(name: str, default: float) -> float:
 
 
 class Config:
-    ENV = os.getenv("FLASK_ENV", "development")
+    ENV = _str("FLASK_ENV", "development").lower()
     IS_PRODUCTION = ENV == "production"
     DEBUG = _bool("DEBUG", not IS_PRODUCTION)
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me")
-    SESSION_SECRET = os.getenv("SESSION_SECRET", "dev-session-secret-change-me")
+    SECRET_KEY = _str("SECRET_KEY", "dev-secret-change-me")
+    SESSION_SECRET = _str("SESSION_SECRET", "dev-session-secret-change-me")
 
     CORS_ORIGINS = [
-        origin.strip()
+        origin.strip().rstrip("/")
         for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
         if origin.strip()
     ]
 
-    TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-    TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "botnetpets_bot")
-    TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
+    TELEGRAM_BOT_TOKEN = _str("TELEGRAM_BOT_TOKEN")
+    TELEGRAM_BOT_USERNAME = _str("TELEGRAM_BOT_USERNAME", "botnetpets_bot").lstrip("@")
+    TELEGRAM_WEBHOOK_SECRET = _str("TELEGRAM_WEBHOOK_SECRET")
     INITDATA_MAX_AGE = _int("INITDATA_MAX_AGE", 86400)
     SESSION_TTL = _int("SESSION_TTL", 7 * 86400)
     ALLOW_DEV_AUTH = _bool("ALLOW_DEV_AUTH", not IS_PRODUCTION)
 
-    TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL", "file:backend/data/botnet.db")
-    TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "")
+    TURSO_DATABASE_URL = _str("TURSO_DATABASE_URL", "file:backend/data/botnet.db")
+    TURSO_AUTH_TOKEN = _str("TURSO_AUTH_TOKEN")
 
     WITHDRAW_THRESHOLD = _int("WITHDRAW_THRESHOLD", 1_000_000)
     WITHDRAW_FEE_PERCENT = _float("WITHDRAW_FEE_PERCENT", 5.0)
     WITHDRAW_MIN_AMOUNT = _int("WITHDRAW_MIN_AMOUNT", 1_000_000)
     WITHDRAW_RATE_TON_PER_MILLION = _float("WITHDRAW_RATE_TON_PER_MILLION", 12.5)
-    WITHDRAW_ADMIN_KEY = os.getenv("WITHDRAW_ADMIN_KEY", "")
+    WITHDRAW_ADMIN_KEY = _str("WITHDRAW_ADMIN_KEY")
 
     REFERRAL_SIGNUP_BONUS = _int("REFERRAL_SIGNUP_BONUS", 1000)
     REFERRAL_COMMISSION_PERCENT = _float("REFERRAL_COMMISSION_PERCENT", 5.0)

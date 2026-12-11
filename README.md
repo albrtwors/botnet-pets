@@ -86,16 +86,62 @@ also have `ALLOW_DEV_AUTH=1`.
 
 ### 3. Production checklist
 
-- Set `ALLOW_DEV_AUTH=0`, `ADS_SIMULATED=0`, `STARS_SIMULATION_MODE=0`.
-- Set real `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, strong
-  `SECRET_KEY` / `SESSION_SECRET` / `WITHDRAW_ADMIN_KEY`.
-- Register the Mini App URL with BotFather.
-- Register the Stars webhook:
-  `POST https://<api>/api/telegram/webhook` with `secret_token` set to
+Backend (Vercel project `botnetpets-back`):
+
+- `FLASK_ENV=production`, `DEBUG=0`.
+- `ALLOW_DEV_AUTH=0`, `ADS_SIMULATED=0`, `STARS_SIMULATION_MODE=0`.
+- Put the exact BotFather token of the bot that opens the Mini App in
+  `TELEGRAM_BOT_TOKEN` (no quotes, spaces or trailing newline) and set the
+  matching `TELEGRAM_BOT_USERNAME`. A token from a different bot produces
+  `Firma initData inválida` for every user.
+- Strong `SECRET_KEY` / `SESSION_SECRET` / `WITHDRAW_ADMIN_KEY` /
   `TELEGRAM_WEBHOOK_SECRET`.
-- Point `CORS_ORIGINS` at the deployed frontend origin.
-- Set `AUTO_MIGRATE=0` if you prefer running migrations as a separate step.
-- Serve Flask behind gunicorn and terminate TLS at the proxy.
+- `TURSO_DATABASE_URL=libsql://…` + `TURSO_AUTH_TOKEN`. Vercel's filesystem is
+  ephemeral, so never deploy with `file:`.
+- `CORS_ORIGINS=https://<frontend-domain>` (HTTPS, no trailing slash).
+- Register the Stars webhook with `setWebhook` on
+  `https://<api>/api/telegram/webhook` and `secret_token` equal to
+  `TELEGRAM_WEBHOOK_SECRET`.
+- `AUTO_MIGRATE=1` for the first deploy; `0` if migrations run separately.
+- Validate a pulled env file with
+  `python scripts/check_env.py --target backend --file .env.production`.
+
+Frontend (Vercel project `botnet-pets`):
+
+- `NEXT_PUBLIC_API_URL=https://<api-domain>` (origin only, no `/api`).
+- `NEXT_PUBLIC_DEV_AUTH=0`, `NEXT_PUBLIC_APP_URL=https://<frontend-domain>`.
+- `NEXT_PUBLIC_*` values are inlined at build time: change them in Vercel and
+  redeploy. Restarting the deployment does not pick them up.
+
+Telegram / BotFather:
+
+- The Mini App URL (Menu Button or `/newapp`) must be the frontend HTTPS URL.
+- Open the Mini App from the **same bot** whose token the backend uses.
+- For Stars, enable payments for that bot and register the webhook above.
+- `initData` is empty when a Mini App is opened from a keyboard button or inline
+  mode; use a Menu Button or a `t.me/<bot>/<app>` direct link instead.
+
+#### Troubleshooting `Firma initData inválida`
+
+`backend/security/initdata.py` rebuilds Telegram's `data-check-string` with
+**every received field except `hash`**. Since Bot API 8.0, `initData` also
+contains a `signature` field (an Ed25519 value used by third-party checks); it
+must stay in the HMAC string. Removing it rejects every modern Telegram client.
+This was the cause of the Vercel incident.
+
+If the error persists after redeploying, the deployed `TELEGRAM_BOT_TOKEN`
+belongs to another bot or contains quotes/whitespace. `GET /api/health` now
+reports the safe diagnostics `telegram.bot_id`, `telegram.bot_username` and
+`telegram.token_format_ok` (never the token). Compare `bot_id` with
+`https://api.telegram.org/bot<token>/getMe`. The health `version` is `1.0.1`
+when the signature fix is live.
+
+A quick non-destructive production check: mint an **expired** initData with the
+bot token and send it to `/api/auth/telegram`. An expired payload must return
+`expired_initdata`; if it returns `invalid_signature`, the deployed code is
+still stripping `signature` (or the token is wrong). Expired payloads never
+touch the database.
+
 
 ---
 

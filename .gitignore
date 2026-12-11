@@ -12,7 +12,11 @@ frontend/out/
 backend/data/*.db
 backend/data/*.db-*
 backend/.env
-frontend/.env.local
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
 
 # misc
 .DS_Store

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import time
 from dataclasses import dataclass
 from urllib.parse import parse_qsl
@@ -11,6 +12,9 @@ from urllib.parse import parse_qsl
 from flask import current_app
 
 from utils.errors import ApiError
+
+# BotFather tokens look like 123456789:AAH... (35+ url-safe chars after ':').
+BOT_TOKEN_RE = re.compile(r"^\d{5,}:[A-Za-z0-9_-]{25,}$")
 
 
 @dataclass
@@ -56,8 +60,8 @@ def validate_init_data(raw: str) -> TelegramIdentity:
     Telegram computes:
         secret = HMAC_SHA256(key="WebAppData", msg=bot_token)
         hash   = HMAC_SHA256(key=secret, msg=data_check_string)
-    where data_check_string includes every field except `hash` (and the newer
-    `signature`, which is an Ed25519 signature over the same payload).
+    where data_check_string includes every field except `hash` (including the
+    newer `signature` field; only the Ed25519 third-party check excludes it).
     """
     if not raw or not isinstance(raw, str):
         raise ApiError("Falta la firma initData de Telegram.", 401, "missing_initdata")
@@ -94,6 +98,13 @@ def validate_init_data(raw: str) -> TelegramIdentity:
             500,
             "server_misconfigured",
         )
+    if not BOT_TOKEN_RE.match(bot_token):
+        raise ApiError(
+            "TELEGRAM_BOT_TOKEN no tiene el formato de un token de BotFather "
+            "(revisa espacios, comillas o que no sea el token de otro bot).",
+            500,
+            "server_misconfigured",
+        )
 
     try:
         pairs = parse_qsl(raw, keep_blank_values=True, strict_parsing=False)
@@ -105,7 +116,9 @@ def validate_init_data(raw: str) -> TelegramIdentity:
         data[key] = value
 
     received_hash = data.pop("hash", "")
-    data.pop("signature", None)
+    # Do NOT remove `signature`: Telegram's bot-token HMAC covers every field
+    # except `hash`, including the newer Ed25519 `signature` field. Only the
+    # third-party Ed25519 check excludes it (and uses a different string).
     if not received_hash:
         raise ApiError("initData no incluye hash.", 401, "invalid_initdata")
 
@@ -114,6 +127,13 @@ def validate_init_data(raw: str) -> TelegramIdentity:
     computed = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
 
     if not hmac.compare_digest(computed, received_hash):
+        current_app.logger.warning(
+            "initData HMAC mismatch (fields=%s, signature=%s, auth_date=%s). "
+            "Usually TELEGRAM_BOT_TOKEN does not belong to the bot that opened the Mini App.",
+            ",".join(sorted(data.keys())),
+            "present" if "signature" in data else "absent",
+            data.get("auth_date", "?"),
+        )
         raise ApiError("Firma initData inválida.", 401, "invalid_signature")
 
     try:
