@@ -118,6 +118,9 @@ Frontend (Vercel project `botnet-pets`):
   `NEXT_PUBLIC_ADS_SIMULATED=0`, `NEXT_PUBLIC_ADS_DEBUG=0`.
 - `NEXT_PUBLIC_*` values are inlined at build time: change them in Vercel and
   redeploy. Restarting the deployment does not pick them up.
+- TonConnect uses `/tonconnect-manifest.json`, served by the frontend itself
+  (`src/app/tonconnect-manifest.json/route.ts`). No extra env var is required;
+  the deployment must be HTTPS so wallets accept the manifest.
 
 Telegram / BotFather:
 
@@ -205,11 +208,25 @@ the fleet, capped at +20 XP/h.
 
 Withdrawals unlock at **1,000,000 BC**. Requests are manual:
 
-1. Player saves a TON address and requests an amount ≥ the minimum.
+1. Player connects a TON wallet with TonConnect (or pastes an address) and
+   requests an amount ≥ the minimum. The same sheet also allows changing or
+   unlinking the address.
 2. The amount is debited immediately (prevents double spending).
 3. An admin approves or rejects via `/api/admin/withdrawals/...`.
 4. Rejection refunds the full amount; approval stores the tx hash.
 5. A configurable **5% fee** is applied; TON output is shown as an estimate.
+
+The frontend serves `/tonconnect-manifest.json` dynamically from
+`src/app/tonconnect-manifest.json/route.ts` and uses the `TonConnect` dark
+modal (with its QR) plus an address QR for verification.
+
+### First robot and naming
+
+- The first robot a player activates starts mining **immediately**; later
+  activations keep the 24 h awakening (and the −1 h per rewarded ad).
+- New robots receive a generated default name and the client asks for a custom
+  name (2–20 characters) via `POST /api/bots/<id>/rename`. Keeping the default
+  is always allowed.
 
 ---
 
@@ -233,7 +250,7 @@ response. Timestamps are Unix epoch seconds (UTC).
 | `GET` | `/api/me` | Full player snapshot, bots, daily, referrals, config |
 | `GET` | `/api/bots` | Bot list snapshot |
 | `POST` | `/api/bots/free-roll` | Emergency Normal roll (only with zero living bots) |
-| `POST` | `/api/bots/<id>/activate` | Consume slot + begin 24 h awakening |
+| `POST` | `/api/bots/<id>/activate` | Consume slot; first activation mines instantly, later ones begin 24 h awakening |
 | `POST` | `/api/bots/<id>/use-item` | Apply an inventory care item |
 | `POST` | `/api/bots/<id>/rename` | Rename (2–20 chars) |
 | `POST` | `/api/bots/<id>/awaken/speedup` | Finish awakening with Botcoins |
@@ -254,6 +271,7 @@ response. Timestamps are Unix epoch seconds (UTC).
 | `POST` | `/api/stars/dev/pay` | Simulated payment (dev only) |
 | `GET` | `/api/stars/payments` | Payment history |
 | `POST` | `/api/profile/wallet` | Save TON address |
+| `DELETE` | `/api/profile/wallet` | Unlink TON address |
 | `GET` | `/api/withdrawals` | Withdrawal history |
 | `POST` | `/api/withdrawals` | Request withdrawal |
 | `GET` | `/api/admin/withdrawals?status=pending` | Admin queue (`X-Admin-Key`) |
@@ -298,12 +316,12 @@ grant after a client timer and must never be enabled in production.
   BotFather, register the webhook with `TELEGRAM_WEBHOOK_SECRET`, keep
   `STARS_SIMULATION_MODE=0`, and test with a real Telegram account. Stars are
   Telegram's in-app currency; there is no external payment provider to connect.
-- **TON withdrawals** — currently address capture + manual admin review, not an
-  automated on-chain payout. To "connect a wallet" you need TonConnect
-  (`@tonconnect/ui-react` + a manifest), wallet ownership proof (sign a
-  message), and a treasury hot wallet with a payout worker/API key plus
-  compliance and limits. Until then, approval only records a `tx_hash` that an
-  operator creates manually.
+- **TON withdrawals** — TonConnect wallet linking (Telegram + QR modal) and
+  manual admin review are implemented. Payouts are still operator-created;
+  automated on-chain payouts require a treasury hot wallet with a payout
+  worker/API key, ownership proof if you need to enforce it, compliance and
+  limits. Until then, approval only records a `tx_hash` that an operator
+  creates manually.
 
 ### Stars flow
 

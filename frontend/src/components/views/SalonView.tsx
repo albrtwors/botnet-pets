@@ -34,9 +34,11 @@ const MACHINE_STYLE: Record<
 export function SalonView({
   onGoBots,
   onOpenBot,
+  onNameBot,
 }: {
   onGoBots: () => void;
   onOpenBot: (id: number) => void;
+  onNameBot?: (id: number) => void;
 }) {
   const { me, run, refresh } = useGame();
   const { toast } = useToast();
@@ -49,6 +51,17 @@ export function SalonView({
     if (revealId === null || !me) return null;
     return me.bots.find((bot) => bot.id === revealId) ?? null;
   }, [me, revealId]);
+
+  const closeReveal = (openDetail = false) => {
+    const current = reveal;
+    setRevealId(null);
+    if (!current) return;
+    if (openDetail) {
+      onOpenBot(current.id);
+      return;
+    }
+    if (current.needs_name) onNameBot?.(current.id);
+  };
 
   if (!me) return null;
 
@@ -338,7 +351,7 @@ export function SalonView({
       </button>
 
       {reveal ? (
-        <div className="daily-celebration" onClick={() => setRevealId(null)}>
+        <div className="daily-celebration" onClick={() => closeReveal()}>
           <div
             className="reveal-card"
             style={{ "--rank-color": reveal.rank_color } as React.CSSProperties}
@@ -364,27 +377,27 @@ export function SalonView({
               <span className="font-bold text-text">{reveal.trait.name}:</span> {reveal.trait.description}
             </div>
             <p className="relative mt-2 mono text-[9px] text-muted">
-              Está en stasis. Actívalo para empezar a minar (24 h de despertar).
+              Está en stasis.{" "}
+              {me.first_activation_ready
+                ? "Tu primer robot empieza a minar al instante; los siguientes despiertan en 24 h."
+                : "Actívalo para empezar a minar (24 h de despertar)."}
             </p>
             <div className="relative mt-3 flex gap-2">
               <button
                 type="button"
                 className="btn btn-secondary flex-1"
-                onClick={() => {
-                  setRevealId(null);
-                  onOpenBot(reveal.id);
-                }}
+                onClick={() => closeReveal(true)}
               >
                 Abrir ficha
               </button>
-              <button type="button" className="btn btn-primary flex-1" onClick={() => setRevealId(null)}>
+              <button type="button" className="btn btn-primary flex-1" onClick={() => closeReveal()}>
                 Continuar
               </button>
             </div>
             <button
               type="button"
               className="icon-btn absolute right-2 top-2"
-              onClick={() => setRevealId(null)}
+              onClick={() => closeReveal()}
               aria-label="Cerrar"
             >
               <XIcon size={14} />

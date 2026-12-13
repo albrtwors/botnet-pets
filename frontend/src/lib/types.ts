@@ -71,6 +71,8 @@ export interface Bot {
   mentor_xp_per_hour: number;
   care_state: CareState;
   awaken_coin_cost: number;
+  needs_name?: boolean;
+  is_initial?: boolean;
 }
 
 export interface LiveBot extends Bot {
@@ -321,6 +323,7 @@ export interface Me {
     machine_pieces: number;
   };
   free_roll_available: boolean;
+  first_activation_ready: boolean;
   next_slot_price: number | null;
   ad_progress: Record<string, { progress: number; target: number }>;
   config: GameConfig;

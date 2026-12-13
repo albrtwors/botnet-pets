@@ -1,6 +1,6 @@
 "use client";
 
-import { CoinIcon, LockIcon, WalletIcon, ArrowOutIcon } from "@/components/icons";
+import { CoinIcon, LockIcon, TonIcon, ArrowOutIcon } from "@/components/icons";
 import { shortAddress, formatCoins, formatDecimal } from "@/lib/format";
 import { cn } from "@/lib/format";
 import type { Me } from "@/lib/types";
@@ -9,11 +9,10 @@ interface TopbarProps {
   me: Me;
   balance: number;
   hourly: number;
-  onWallet: () => void;
   onWithdraw: () => void;
 }
 
-export function Topbar({ me, balance, hourly, onWallet, onWithdraw }: TopbarProps) {
+export function Topbar({ me, balance, hourly, onWithdraw }: TopbarProps) {
   const { user } = me;
   const initials = (user.first_name || "P").slice(0, 2).toUpperCase();
   const eligible = me.withdrawal.eligible;
@@ -48,10 +47,16 @@ export function Topbar({ me, balance, hourly, onWallet, onWithdraw }: TopbarProp
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1">
-            <div className="balance-display">
+            <button
+              type="button"
+              className="balance-display balance-button"
+              onClick={onWithdraw}
+              aria-label="Abrir retiro de Botcoins"
+              title="Retirar Botcoins"
+            >
               <CoinIcon size={15} className="text-lime" />
               <span>{formatCoins(balance)}</span>
-            </div>
+            </button>
             <div className="flex items-center gap-1">
               {hourly > 0 ? (
                 <span className="balance-live">
@@ -67,14 +72,16 @@ export function Topbar({ me, balance, hourly, onWallet, onWithdraw }: TopbarProp
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            className={cn("wallet-chip", user.wallet_address && "connected")}
-            onClick={onWallet}
-          >
-            <WalletIcon size={11} />
-            {user.wallet_address ? shortAddress(user.wallet_address) : "Conectar TON"}
-          </button>
+          {user.wallet_address ? (
+            <span className="wallet-chip connected" title={user.wallet_address}>
+              <TonIcon size={11} />
+              {shortAddress(user.wallet_address)}
+            </span>
+          ) : (
+            <span className="mono text-[8px] uppercase tracking-[0.14em] text-white/25">
+              Sin billetera TON
+            </span>
+          )}
 
           <div className="flex items-center gap-1.5">
             <span className="chip" style={{ height: 22 }}>

@@ -545,6 +545,88 @@ main.app-main {
   color: rgba(125, 149, 160, 0.85);
 }
 
+.balance-button {
+  appearance: none;
+  border: 0;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.balance-button:hover {
+  background: rgba(182, 255, 46, 0.06);
+}
+
+.balance-button:active {
+  transform: scale(0.98);
+}
+
+.wallet-linked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(61, 240, 255, 0.18);
+  background: rgba(61, 240, 255, 0.05);
+}
+
+.wallet-address-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(128, 180, 200, 0.14);
+  background: rgba(4, 8, 10, 0.5);
+}
+
+.wallet-emblem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  margin: 4px auto 0;
+  border-radius: 26px;
+  border: 1px solid rgba(61, 240, 255, 0.28);
+  background:
+    radial-gradient(circle at 50% 32%, rgba(61, 240, 255, 0.22), transparent 68%),
+    rgba(6, 12, 15, 0.72);
+  color: var(--cyan);
+  box-shadow:
+    0 0 44px -12px rgba(61, 240, 255, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.wallet-emblem-ring {
+  position: absolute;
+  inset: -9px;
+  border-radius: 32px;
+  border: 1px dashed rgba(61, 240, 255, 0.18);
+  animation: spin 22s linear infinite;
+}
+
+.wallet-qr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(128, 180, 200, 0.14);
+  background: rgba(4, 8, 10, 0.55);
+}
+
+.wallet-qr svg {
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+
 /* ----------------------------------------------------------------------- */
 /* Navbar                                                                  */
 /* ----------------------------------------------------------------------- */

@@ -154,17 +154,21 @@ def build_me(user_id: int, timestamp: int | None = None) -> dict:
         (user_id,),
     )
     bots = []
+    min_bot_id = min((int(row["id"]) for row in bot_rows), default=None)
     for row in bot_rows:
         row["trait"] = json.loads(row.get("trait_json") or "{}")
-        bots.append(
-            economy.hydrate_bot(
-                row,
-                referral_count=ctx["referral_count"],
-                boosts=ctx["boosts"],
-                mentors=ctx["mentors"],
-                timestamp=ts,
-            )
+        hydrated = economy.hydrate_bot(
+            row,
+            referral_count=ctx["referral_count"],
+            boosts=ctx["boosts"],
+            mentors=ctx["mentors"],
+            timestamp=ts,
         )
+        hydrated["needs_name"] = bots_service.is_default_name(hydrated["name"])
+        hydrated["is_initial"] = hydrated["id"] == min_bot_id
+        bots.append(hydrated)
+
+    first_activation_ready = not bots_service.has_activated_before(user_id)
 
     hourly = sum(
         float(b["current_rate_per_hour"]) for b in bots if b["status"] == "active"
@@ -311,6 +315,7 @@ def build_me(user_id: int, timestamp: int | None = None) -> dict:
             "machine_pieces": pieces,
         },
         "free_roll_available": bots_service.free_roll_available(user_id),
+        "first_activation_ready": first_activation_ready,
         "next_slot_price": next_slot,
         "ad_progress": ad_progress,
         "config": {
@@ -336,3 +341,11 @@ def set_wallet(user_id: int, address: str, timestamp: int | None = None) -> dict
         (clean, int(timestamp or now_ts()), user_id),
     )
     return {"wallet_address": clean}
+
+
+def unlink_wallet(user_id: int, timestamp: int | None = None) -> dict:
+    db.execute(
+        "UPDATE users SET wallet_address=NULL, updated_at=? WHERE id=?",
+        (int(timestamp or now_ts()), user_id),
+    )
+    return {"wallet_address": None}

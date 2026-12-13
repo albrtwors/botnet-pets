@@ -31,6 +31,38 @@ NAME_PREFIXES = [
     "Fusión",
 ]
 
+DEFAULT_NAME_RE = re.compile(
+    r"^(?:" + "|".join(re.escape(prefix) for prefix in NAME_PREFIXES) + r")-\d{2}$"
+)
+
+
+def sanitize_name(raw: str) -> str:
+    """Trim control characters and collapse whitespace before validation."""
+    clean = (raw or "").replace("\u200b", " ")
+    clean = re.sub(r"[\x00-\x1f\x7f]", " ", clean)
+    return re.sub(r"\s+", " ", clean).strip()
+
+
+def is_default_name(name: str) -> bool:
+    """True while the robot still carries the generated placeholder name."""
+    return bool(DEFAULT_NAME_RE.match((name or "").strip()))
+
+
+def has_activated_before(user_id: int, exclude_bot_id: int | None = None) -> bool:
+    if exclude_bot_id is None:
+        return bool(
+            db.scalar(
+                "SELECT 1 FROM bots WHERE user_id=? AND activated_at IS NOT NULL LIMIT 1",
+                (user_id,),
+            )
+        )
+    return bool(
+        db.scalar(
+            "SELECT 1 FROM bots WHERE user_id=? AND activated_at IS NOT NULL AND id != ? LIMIT 1",
+            (user_id, exclude_bot_id),
+        )
+    )
+
 
 def _pick_rank(machine: str) -> str:
     odds = C.MACHINES[machine]["odds"]
@@ -115,6 +147,19 @@ def activate_bot(user_id: int, bot_id: int, timestamp: int | None = None) -> dic
             409,
             "no_free_slot",
         )
+
+    # The very first robot a player activates starts mining immediately. The
+    # 24h awakening only applies to later robots/cycles.
+    if not has_activated_before(user_id, bot_id):
+        dies_at = ts + int(bot["lifespan_days"] or C.RANKS[bot["rank"]]["lifespan_days"]) * DAY
+        db.execute(
+            "UPDATE bots SET status='active', slot_index=?, awaken_at=NULL, dies_at=?, "
+            "activated_at=?, last_calculated_at=?, oil=100, battery=100, maintenance=100 "
+            "WHERE id=? AND status='stasis'",
+            (free, dies_at, ts, ts, bot_id),
+        )
+        _pay_referral_activation_bonus(user_id, ts)
+        return db.query_one("SELECT * FROM bots WHERE id=?", (bot_id,)) or {}
 
     awaken_at = ts + C.AWAKEN_HOURS * HOUR
     db.execute(
@@ -279,7 +324,7 @@ def use_care_item(user_id: int, bot_id: int, item_key: str, timestamp: int | Non
 
 
 def rename_bot(user_id: int, bot_id: int, name: str, timestamp: int | None = None) -> dict:
-    clean = (name or "").strip()
+    clean = sanitize_name(name)
     if not NAME_RE.match(clean):
         raise ApiError(
             "Nombre inválido: 2-20 caracteres alfanuméricos, espacios, guiones o puntos.",

@@ -147,6 +147,26 @@ export function WalletIcon(props: IconProps) {
   );
 }
 
+export function TonIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 2.8 4 7.4l8 13.8 8-13.8-8-4.6Z" />
+      <path d="M4 7.4h16M9 7.4l3 9.6 3-9.6" />
+    </svg>
+  );
+}
+
+export function QrIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="4" width="6" height="6" rx="1" />
+      <rect x="14" y="4" width="6" height="6" rx="1" />
+      <rect x="4" y="14" width="6" height="6" rx="1" />
+      <path d="M14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2z" />
+    </svg>
+  );
+}
+
 export function ArrowOutIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

@@ -41,7 +41,7 @@ function idempotencyKey(): string {
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   body?: unknown;
   auth?: boolean;
   idempotent?: boolean;
@@ -199,6 +199,10 @@ export const api = {
 
   setWallet(address: string): Promise<{ me: Me }> {
     return request("/api/profile/wallet", { method: "POST", body: { address } });
+  },
+
+  unlinkWallet(): Promise<{ me: Me }> {
+    return request("/api/profile/wallet", { method: "DELETE" });
   },
 
   requestWithdrawal(amount: number, walletAddress?: string): Promise<{ me: Me; withdrawal: WithdrawalRecord }> {

@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 
 import { BotDetailSheet } from "@/components/BotDetailSheet";
 import { Navbar } from "@/components/Navbar";
+import { RobotNameSheet, type NameTarget } from "@/components/RobotNameSheet";
 import { Topbar } from "@/components/Topbar";
 import { WithdrawSheet } from "@/components/WithdrawSheet";
 import { BotsView } from "@/components/views/BotsView";
@@ -11,6 +13,7 @@ import { RewardsView } from "@/components/views/RewardsView";
 import { SalonView } from "@/components/views/SalonView";
 import { ShopView } from "@/components/views/ShopView";
 import { SocialView } from "@/components/views/SocialView";
+import { isNamePromptDismissed } from "@/lib/naming";
 import { useGame } from "@/providers/GameProvider";
 
 export type TabKey = "bots" | "shop" | "rewards" | "social" | "salon";
@@ -20,11 +23,12 @@ const TAB_KEY = "botnet_pets_tab";
 
 export function AppShell() {
   const { me, live, loading, authError, refresh, retry } = useGame();
+  const reduceMotion = useReducedMotion();
   const [tab, setTab] = useState<TabKey>("bots");
   const [botId, setBotId] = useState<number | null>(null);
-  const [walletOpen, setWalletOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
-  const [focusWallet, setFocusWallet] = useState(false);
+  const [nameTarget, setNameTarget] = useState<NameTarget | null>(null);
+  const promptedNames = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     try {
@@ -34,6 +38,45 @@ export function AppShell() {
       // ignore storage failures
     }
   }, []);
+
+  useEffect(() => {
+    if (!me || nameTarget || botId !== null) return;
+    // The initial robot is already in the player's fleet on first open, so it
+    // has no reveal. Later robots ask for a name when their reveal closes.
+    const initial = me.bots.find(
+      (bot) =>
+        bot.is_initial &&
+        bot.needs_name &&
+        bot.status === "stasis" &&
+        !promptedNames.current.has(bot.id) &&
+        !isNamePromptDismissed(bot.id),
+    );
+    if (!initial) return;
+    promptedNames.current.add(initial.id);
+    setNameTarget({
+      id: initial.id,
+      name: initial.name,
+      species: initial.species,
+      rankColor: initial.rank_color,
+      rankLabel: initial.rank_label,
+    });
+  }, [me, nameTarget, botId]);
+
+  const openName = useCallback(
+    (id: number) => {
+      const bot = me?.bots.find((candidate) => candidate.id === id);
+      if (!bot) return;
+      promptedNames.current.add(bot.id);
+      setNameTarget({
+        id: bot.id,
+        name: bot.name,
+        species: bot.species,
+        rankColor: bot.rank_color,
+        rankLabel: bot.rank_label,
+      });
+    },
+    [me],
+  );
 
   const changeTab = useCallback((next: TabKey) => {
     setTab(next);
@@ -45,13 +88,7 @@ export function AppShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  const openWallet = useCallback(() => {
-    setFocusWallet(true);
-    setWalletOpen(true);
-  }, []);
-
   const openWithdraw = useCallback(() => {
-    setFocusWallet(false);
     setWithdrawOpen(true);
   }, []);
 
@@ -135,60 +172,51 @@ export function AppShell() {
           me={me}
           balance={live.balance}
           hourly={live.hourly}
-          onWallet={openWallet}
           onWithdraw={openWithdraw}
         />
 
         <main className="app-main">
-          {tab === "bots" && (
-            <div key="bots" className="page-enter space-y-5">
+          <motion.div
+            key={tab}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: reduceMotion ? 0.001 : 0.22,
+              ease: "easeOut",
+            }}
+            className="space-y-5"
+          >
+            {tab === "bots" && (
               <BotsView
                 onOpenBot={(id) => setBotId(id)}
                 onGoShop={() => changeTab("shop")}
                 onGoSalon={() => changeTab("salon")}
                 onRefresh={refresh}
               />
-            </div>
-          )}
-          {tab === "shop" && (
-            <div key="shop" className="page-enter space-y-5">
+            )}
+            {tab === "shop" && (
               <ShopView onOpenBot={(id) => setBotId(id)} onGoSalon={() => changeTab("salon")} />
-            </div>
-          )}
-          {tab === "rewards" && (
-            <div key="rewards" className="page-enter space-y-5">
-              <RewardsView onGoShop={() => changeTab("shop")} />
-            </div>
-          )}
-          {tab === "social" && (
-            <div key="social" className="page-enter space-y-5">
-              <SocialView />
-            </div>
-          )}
-          {tab === "salon" && (
-            <div key="salon" className="page-enter space-y-5">
+            )}
+            {tab === "rewards" && <RewardsView onGoShop={() => changeTab("shop")} />}
+            {tab === "social" && <SocialView />}
+            {tab === "salon" && (
               <SalonView
                 onGoBots={() => changeTab("bots")}
+                onNameBot={openName}
                 onOpenBot={(id) => {
                   setBotId(id);
                   changeTab("bots");
                 }}
               />
-            </div>
-          )}
+            )}
+          </motion.div>
         </main>
 
         <Navbar tab={tab} onChange={changeTab} badges={badges} />
 
         <BotDetailSheet botId={botId} onClose={() => setBotId(null)} />
-        <WithdrawSheet
-          open={walletOpen || withdrawOpen}
-          focusWallet={focusWallet}
-          onClose={() => {
-            setWalletOpen(false);
-            setWithdrawOpen(false);
-          }}
-        />
+        <RobotNameSheet target={nameTarget} onClose={() => setNameTarget(null)} />
+        <WithdrawSheet open={withdrawOpen} onClose={() => setWithdrawOpen(false)} />
       </div>
     </>
   );

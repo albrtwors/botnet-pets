@@ -75,7 +75,9 @@ export function BotDetailSheet({ botId, onClose }: { botId: number | null; onClo
     act(
       "activate",
       () => run(api.activateBot(bot.id)),
-      "Robot activado. Despertará en 24 h.",
+      me.first_activation_ready
+        ? "¡Tu primer robot ya está minando!"
+        : "Robot activado. Despertará en 24 h.",
     );
 
   const speedupCoins = () =>
@@ -280,9 +282,20 @@ export function BotDetailSheet({ botId, onClose }: { botId: number | null; onClo
                 <div className="flex-1">
                   <p className="text-[11.5px] font-bold">Robot en stasis</p>
                   <p className="mt-0.5 text-[10px] leading-relaxed text-muted">
-                    Actívalo para ocupar una ranura. El despertar tarda{" "}
-                    <span className="text-cyan">{config.awaken.hours} h</span>; puedes acelerarlo con
-                    Botcoins o anuncios.
+                    {me.first_activation_ready ? (
+                      <>
+                        Tu primer robot empieza a minar al instante, sin espera. A partir del
+                        segundo, el despertar tarda{" "}
+                        <span className="text-cyan">{config.awaken.hours} h</span> y puedes
+                        acelerarlo con Botcoins o anuncios.
+                      </>
+                    ) : (
+                      <>
+                        Actívalo para ocupar una ranura. El despertar tarda{" "}
+                        <span className="text-cyan">{config.awaken.hours} h</span>; puedes
+                        acelerarlo con Botcoins o anuncios.
+                      </>
+                    )}
                   </p>
                   {noFreeSlot ? (
                     <p className="mt-1.5 text-[10px] leading-relaxed text-amber/80">
@@ -302,7 +315,9 @@ export function BotDetailSheet({ botId, onClose }: { botId: number | null; onClo
                   ? "Activando…"
                   : noFreeSlot
                     ? "Sin ranuras libres"
-                    : "Activar robot"}
+                    : me.first_activation_ready
+                      ? "Activar y minar"
+                      : "Activar robot"}
               </button>
             </div>
           ) : null}

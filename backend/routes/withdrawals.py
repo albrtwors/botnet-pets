@@ -48,3 +48,11 @@ def set_wallet():
     data = body()
     result = users_service.set_wallet(g.user_id, str(data.get("address", "")))
     return {**result, "me": users_service.build_me(g.user_id)}
+
+
+@bp.delete("/profile/wallet")
+@require_auth
+@rate_limit("wallet-unlink", 20, 3600)
+def unlink_wallet():
+    result = users_service.unlink_wallet(g.user_id)
+    return {**result, "me": users_service.build_me(g.user_id)}
