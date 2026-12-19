@@ -24,14 +24,16 @@ def telegram_auth():
     identity = validate_init_data(raw)
     data = body()
     start_param = data.get("start_param") or identity.start_param
-    user, is_new = users_service.ensure_user(identity, start_param, now())
+    ts = now()
+    user, is_new = users_service.ensure_user(identity, start_param, ts)
     token = issue_session(int(user["id"]), identity.telegram_id)
+    # build_me() marks last_seen_at and refreshes next_alert_at lazily.
     return jsonify(
         {
             "token": token,
             "is_new": is_new,
             "is_dev": identity.is_dev,
-            "me": users_service.build_me(int(user["id"])),
+            "me": users_service.build_me(int(user["id"]), ts),
         }
     )
 

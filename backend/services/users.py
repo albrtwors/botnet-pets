@@ -147,6 +147,13 @@ def build_me(user_id: int, timestamp: int | None = None) -> dict:
 
         raise ApiError("Usuario no encontrado.", 404, "user_not_found")
 
+    # Mark presence (lazy). Notification schedule is refreshed after bot hydration below.
+    try:
+        db.execute("UPDATE users SET last_seen_at=?, updated_at=? WHERE id=?", (ts, ts, user_id))
+        user["last_seen_at"] = ts
+    except Exception:
+        pass
+
     ctx = economy.user_context(user_id, user)
     bot_rows = db.query(
         "SELECT * FROM bots WHERE user_id=? AND status != 'mentor' "
@@ -169,6 +176,20 @@ def build_me(user_id: int, timestamp: int | None = None) -> dict:
         bots.append(hydrated)
 
     first_activation_ready = not bots_service.has_activated_before(user_id)
+
+    # Refresh notification schedule based on current bot state (best-effort).
+    try:
+        from services.notification_schedule import compute_next_alert
+
+        next_at, reason = compute_next_alert(bots, ts)
+        db.execute(
+            "UPDATE users SET next_alert_at=?, alert_reason=? WHERE id=?",
+            (next_at, reason, user_id),
+        )
+        user["next_alert_at"] = next_at
+        user["alert_reason"] = reason
+    except Exception:
+        pass
 
     hourly = sum(
         float(b["current_rate_per_hour"]) for b in bots if b["status"] == "active"

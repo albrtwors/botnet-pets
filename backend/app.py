@@ -96,7 +96,7 @@ def create_app(config_object=Config) -> Flask:
 
     register_error_handlers(app)
 
-    from routes import admin, ads, auth, bots, health, me, rewards, shop, social, stars, webhooks, withdrawals
+    from routes import admin, ads, auth, bots, health, me, notifications, rewards, shop, social, stars, webhooks, withdrawals
 
     for blueprint in (
         auth.bp,
@@ -110,6 +110,7 @@ def create_app(config_object=Config) -> Flask:
         withdrawals.bp,
         admin.bp,
         webhooks.bp,
+        notifications.bp,
         health.bp,
     ):
         app.register_blueprint(blueprint, url_prefix="/api")

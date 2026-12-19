@@ -144,8 +144,7 @@ button {
   .app-frame {
     border-left: 1px solid rgba(128, 180, 200, 0.1);
     border-right: 1px solid rgba(128, 180, 200, 0.1);
-    background: rgba(6, 9, 11, 0.62);
-    backdrop-filter: blur(2px);
+    background: rgba(6, 9, 11, 0.96);
   }
 }
 
@@ -397,9 +396,8 @@ main.app-main {
   top: 0;
   z-index: 50;
   padding-top: var(--safe-top);
-  background: linear-gradient(180deg, rgba(6, 9, 11, 0.94) 0%, rgba(6, 9, 11, 0.82) 74%, rgba(6, 9, 11, 0) 100%);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  /* Solid gradient (no backdrop-filter): avoids Mali/WebView scroll compositor glitches. */
+  background: linear-gradient(180deg, rgba(6, 9, 11, 0.98) 0%, rgba(6, 9, 11, 0.96) 72%, rgba(6, 9, 11, 0) 100%);
 }
 
 .topbar-inner {
@@ -639,9 +637,7 @@ main.app-main {
   width: 100%;
   max-width: 480px;
   padding: 8px 10px calc(8px + var(--safe-bottom));
-  background: linear-gradient(0deg, rgba(5, 8, 10, 0.98) 45%, rgba(5, 8, 10, 0.86) 80%, rgba(5, 8, 10, 0) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: linear-gradient(0deg, rgba(5, 8, 10, 0.99) 52%, rgba(5, 8, 10, 0.96) 84%, rgba(5, 8, 10, 0) 100%);
 }
 
 .navbar-inner {
@@ -650,11 +646,11 @@ main.app-main {
   gap: 4px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: rgba(12, 20, 25, 0.88);
+  background: #0d161b;
   padding: 5px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 10px 40px rgba(0, 0, 0, 0.65);
+    0 10px 28px rgba(0, 0, 0, 0.55);
 }
 
 .nav-item {
@@ -688,7 +684,6 @@ main.app-main {
 
 .nav-item.active svg {
   transform: translateY(-1px);
-  filter: drop-shadow(0 0 6px rgba(182, 255, 46, 0.55));
 }
 
 .nav-item:active svg {
@@ -709,7 +704,6 @@ main.app-main {
   font-weight: 900;
   line-height: 13px;
   text-align: center;
-  box-shadow: 0 0 10px rgba(255, 79, 154, 0.6);
 }
 
 .nav-badge.dot {
@@ -817,25 +811,25 @@ main.app-main {
   border: 1px solid color-mix(in srgb, var(--rank-color) 26%, transparent);
   background:
     radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--rank-color) 10%, transparent), transparent 60%),
-    linear-gradient(170deg, rgba(20, 30, 36, 0.9), rgba(8, 13, 17, 0.96));
+    linear-gradient(170deg, #141f25, #0a0f13);
   padding: 11px;
   overflow: hidden;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 10px 30px -16px rgba(0, 0, 0, 0.9);
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 0.16s ease, opacity 0.16s ease;
+  contain: layout style paint;
+  isolation: isolate;
 }
 
 .bot-card::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.035) 48%, transparent 62%);
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.02) 48%, transparent 62%);
   pointer-events: none;
 }
 
 .bot-card:active {
-  transform: scale(0.995);
+  opacity: 0.96;
 }
 
 .bot-card.is-critical {
@@ -921,8 +915,8 @@ main.app-main {
   width: 74%;
   height: 16px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, color-mix(in srgb, var(--rank-color) 30%, transparent), transparent 70%);
-  filter: blur(4px);
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--rank-color) 24%, transparent), transparent 72%);
+  opacity: 0.85;
 }
 
 .robot-svg {
@@ -1113,9 +1107,7 @@ label.field-label {
   justify-content: center;
   padding: 10px;
   padding-bottom: calc(10px + var(--safe-bottom));
-  background: rgba(2, 4, 5, 0.74);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(2, 4, 5, 0.84);
   animation: overlay-in 0.2s ease both;
 }
 
@@ -1322,13 +1314,12 @@ label.field-label {
   padding: 9px 13px;
   border-radius: 10px;
   border: 1px solid var(--line-strong);
-  background: rgba(12, 20, 25, 0.96);
+  background: #101a1f;
   color: var(--text);
   font-size: 11px;
   line-height: 1.4;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
   animation: toast-in 0.24s cubic-bezier(0.18, 0.9, 0.25, 1) both;
-  backdrop-filter: blur(12px);
 }
 
 .toast-dot {
@@ -1473,18 +1464,6 @@ label.field-label {
 .scan-card {
   position: relative;
   overflow: hidden;
-}
-.scan-card::after {
-  content: "";
-  position: absolute;
-  top: -40%;
-  left: -60%;
-  width: 40%;
-  height: 180%;
-  transform: rotate(20deg);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
-  animation: sheen 6s ease-in-out infinite;
-  pointer-events: none;
 }
 
 .progress-track {
@@ -1802,8 +1781,7 @@ label.field-label {
   bottom: 0;
   padding: 12px 18px calc(14px + var(--safe-bottom));
   border-top: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(11, 19, 24, 0.92), #0b1318);
-  backdrop-filter: blur(10px);
+  background: linear-gradient(180deg, #0d171d, #0b1318);
 }
 
 .sheet-amber {
@@ -1888,8 +1866,7 @@ label.field-label {
   inset: auto 8% 2% 8%;
   height: 20px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(61, 240, 255, 0.22), transparent 70%);
-  filter: blur(6px);
+  background: radial-gradient(ellipse, rgba(61, 240, 255, 0.18), transparent 72%);
   pointer-events: none;
 }
 
@@ -1928,21 +1905,10 @@ label.field-label {
   border: 1px solid var(--line-2);
   background:
     radial-gradient(120% 80% at 50% 0%, var(--machine-glow, rgba(182, 255, 46, 0.1)), transparent 62%),
-    linear-gradient(170deg, rgba(20, 31, 38, 0.92), rgba(8, 13, 17, 0.97));
+    linear-gradient(170deg, #141f26, #090e12);
   padding: 14px;
-}
-
-.machine-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent 0,
-    transparent 3px,
-    rgba(255, 255, 255, 0.012) 4px
-  );
-  pointer-events: none;
+  contain: layout paint;
+  isolation: isolate;
 }
 
 .machine-orb {
@@ -1956,7 +1922,6 @@ label.field-label {
   border: 1px solid var(--machine-color, var(--lime));
   color: var(--machine-color, var(--lime));
   background: color-mix(in srgb, var(--machine-color, var(--lime)) 10%, transparent);
-  box-shadow: 0 0 26px -6px var(--machine-color, var(--lime));
 }
 
 .machine-odds {
@@ -1992,8 +1957,7 @@ label.field-label {
   align-items: center;
   justify-content: center;
   padding: 22px;
-  background: rgba(2, 4, 5, 0.8);
-  backdrop-filter: blur(10px);
+  background: rgba(2, 4, 5, 0.88);
 }
 
 .reveal-card {

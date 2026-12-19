@@ -245,6 +245,12 @@ def speed_up_with_coins(user_id: int, bot_id: int, timestamp: int | None = None)
         "VALUES (?, 'awaken_speedup', ?, ?, ?, ?)",
         (user_id, -cost, balance - cost, json.dumps({"bot_id": bot_id}), ts),
     )
+    try:
+        from services.notification_schedule import refresh_user_alert
+
+        refresh_user_alert(user_id, ts)
+    except Exception:
+        pass
     return db.query_one("SELECT * FROM bots WHERE id=?", (bot_id,)) or {}
 
 
@@ -267,6 +273,12 @@ def apply_awaken_ad(user_id: int, bot_id: int, timestamp: int | None = None) -> 
         "UPDATE bots SET awaken_at=?, ads_speedup=ads_speedup+1 WHERE id=?",
         (new_awaken, bot_id),
     )
+    try:
+        from services.notification_schedule import refresh_user_alert
+
+        refresh_user_alert(user_id, ts)
+    except Exception:
+        pass
     return db.query_one("SELECT * FROM bots WHERE id=?", (bot_id,)) or {}
 
 

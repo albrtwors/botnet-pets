@@ -120,6 +120,12 @@ def _grant_paid(payment: dict, charge_id: str | None, ts: int) -> dict:
             return json.loads(fresh["result_json"])
     machine = _machine_for_product(payment["product"])
     bot = bots_service.grant_bot(int(payment["user_id"]), machine, ts)
+    try:
+        from services.notification_schedule import refresh_user_alert
+
+        refresh_user_alert(int(payment["user_id"]), ts)
+    except Exception:
+        pass
     result = {
         "payment_id": payment["id"],
         "product": payment["product"],
