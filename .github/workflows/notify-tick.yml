@@ -1,0 +1,15 @@
+name: Botnet Pets Notify Tick
+
+on:
+  schedule:
+    - cron: "0 */2 * * *" # Se ejecuta cada 2 horas (UTC)
+  workflow_dispatch: # Permite ejecutarlo manualmente desde GitHub
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Flask notify-tick
+        run: |
+          curl -sfS -X POST "https://botnetpets-back.vercel.app/api/internal/notify-tick" \
+            -H "Authorization: Bearer ${{ secrets.NOTIFY_CRON_SECRET }}"
