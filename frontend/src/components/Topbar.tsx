@@ -1,6 +1,7 @@
 "use client";
 
 import { CoinIcon, LockIcon, TonIcon, ArrowOutIcon } from "@/components/icons";
+import { MusicToggle } from "@/components/MusicToggle";
 import { shortAddress, formatCoins, formatDecimal } from "@/lib/format";
 import { cn } from "@/lib/format";
 import type { Me } from "@/lib/types";
@@ -47,16 +48,19 @@ export function Topbar({ me, balance, hourly, onWithdraw }: TopbarProps) {
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1">
-            <button
-              type="button"
-              className="balance-display balance-button"
-              onClick={onWithdraw}
-              aria-label="Abrir retiro de Botcoins"
-              title="Retirar Botcoins"
-            >
-              <CoinIcon size={15} className="text-lime" />
-              <span>{formatCoins(balance)}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <MusicToggle />
+              <button
+                type="button"
+                className="balance-display balance-button"
+                onClick={onWithdraw}
+                aria-label="Abrir retiro de Botcoins"
+                title="Retirar Botcoins"
+              >
+                <CoinIcon size={15} className="text-lime" />
+                <span>{formatCoins(balance)}</span>
+              </button>
+            </div>
             <div className="flex items-center gap-1">
               {hourly > 0 ? (
                 <span className="balance-live">

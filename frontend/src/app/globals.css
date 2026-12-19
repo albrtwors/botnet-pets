@@ -543,6 +543,32 @@ main.app-main {
   color: rgba(125, 149, 160, 0.85);
 }
 
+.music-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(125, 149, 160, 0.9);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.music-toggle.is-on {
+  border-color: rgba(182, 255, 46, 0.32);
+  background: rgba(182, 255, 46, 0.08);
+  color: var(--lime);
+}
+.music-toggle:disabled {
+  opacity: 0.5;
+}
+.music-toggle-label { line-height: 1; }
+
 .balance-button {
   appearance: none;
   border: 0;
